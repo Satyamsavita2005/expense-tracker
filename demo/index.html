@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Tracker — Live Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; font-family: system-ui, Arial, sans-serif; }
+    body { background: #0f1411; color: #e9f2ec; padding: 24px 16px; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 2rem; }
+    .tagline { color: #93a89b; margin: 6px 0 20px; }
+    .panel { background: #182019; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .panel h2 { font-size: 1.1rem; margin-bottom: 14px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-grid label { color: #93a89b; font-size: 0.9rem; }
+    .form-grid input, .form-grid select, input[type="month"] {
+      display: block; width: 100%; margin-top: 6px; padding: 10px; border-radius: 8px;
+      border: 1px solid #2b3a30; background: #0f1411; color: #e9f2ec; }
+    button { background: #2fbf71; color: #08130c; border: 0; border-radius: 8px;
+      padding: 12px 20px; font-weight: 700; cursor: pointer; align-self: end; }
+    button:hover { background: #45d484; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .row input { width: auto; margin: 0 0 14px; }
+    .total { margin-bottom: 14px; color: #93a89b; }
+    .total b { color: #2fbf71; font-size: 1.3rem; }
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .bar-row span { width: 90px; color: #93a89b; }
+    .bar { flex: 1; height: 12px; background: #0f1411; border-radius: 6px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: #2fbf71; }
+    .list { list-style: none; }
+    .list li { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid #2b3a30; }
+    .list small { color: #93a89b; display: block; }
+    .badge { background: #223528; color: #7fe3ae; border-radius: 999px;
+      padding: 2px 10px; font-size: 0.8rem; }
+    .list button { background: transparent; color: #ff6b6b; padding: 4px 8px; }
+    .demo-note { text-align: center; color: #93a89b; font-size: 0.85rem; margin-top: 8px; }
+    .demo-note a { color: #2fbf71; }
+    @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Expense Tracker</h1>
+    <p class="tagline">Track where your money goes, month by month.</p>
+
+    <section class="panel">
+      <h2>Add expense</h2>
+      <form id="expenseForm" class="form-grid">
+        <label>Title <input type="text" id="title" placeholder="e.g. Protein shake" required /></label>
+        <label>Amount (₹) <input type="number" id="amount" min="1" step="0.01" required /></label>
+        <label>Category
+          <select id="category">
+            <option>Food</option><option>Travel</option><option>Gym</option>
+            <option>Study</option><option>Shopping</option><option>Bills</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <label>Date <input type="date" id="date" required /></label>
+        <button type="submit">Add expense</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="row">
+        <h2>Monthly summary</h2>
+        <input type="month" id="month" />
+      </div>
+      <p class="total">Total spent: <b id="total">₹0</b> <span id="count"></span></p>
+      <div id="categoryBars"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Expenses</h2>
+      <ul id="expenseList" class="list"></ul>
+    </section>
+
+    <p class="demo-note">Live demo — data is saved in your browser.
+      Full-stack version (Node.js + Express):
+      <a href="https://github.com/Satyamsavita2005/expense-tracker" target="_blank" rel="noopener">github.com/Satyamsavita2005/expense-tracker</a>
+    </p>
+  </main>
+
+  <script>
+    // Standalone demo: same logic as the Express API, but data lives in
+    // the browser's localStorage instead of a server.
+    var CATEGORIES = ['Food', 'Travel', 'Gym', 'Study', 'Shopping', 'Bills', 'Other'];
+    var STORAGE_KEY = 'expense-tracker-demo-expenses';
+    var $ = function (id) { return document.getElementById(id); };
+    var rupees = function (n) { return '₹' + n.toLocaleString('en-IN'); };
+
+    function loadExpenses() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+      catch (e) { return []; }
+    }
+    function saveExpenses(expenses) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+    }
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function loadAll() {
+      var month = $('month').value;
+      var expenses = loadExpenses()
+        .filter(function (e) { return !month || e.date.indexOf(month) === 0; })
+        .sort(function (a, b) { return b.date.localeCompare(a.date); });
+
+      // Same summary logic as GET /api/summary in server.js
+      var byCategory = {};
+      var total = 0;
+      expenses.forEach(function (e) {
+        total += e.amount;
+        byCategory[e.category] = (byCategory[e.category] || 0) + e.amount;
+      });
+      total = Math.round(total * 100) / 100;
+
+      $('total').textContent = rupees(total);
+      $('count').textContent = expenses.length ? '(' + expenses.length + ' expenses)' : '';
+
+      var entries = Object.keys(byCategory)
+        .map(function (category) { return [category, byCategory[category]]; })
+        .sort(function (a, b) { return b[1] - a[1]; });
+      $('categoryBars').innerHTML = entries.length
+        ? entries.map(function (entry) {
+            return '<div class="bar-row"><span>' + escapeHtml(entry[0]) + '</span>' +
+              '<div class="bar"><i style="width:' + (total ? (entry[1] / total) * 100 : 0) + '%"></i></div>' +
+              '<b>' + rupees(entry[1]) + '</b></div>';
+          }).join('')
+        : '<p>No expenses this month yet.</p>';
+
+      $('expenseList').innerHTML = expenses.length
+        ? expenses.map(function (e) {
+            return '<li><div><b>' + escapeHtml(e.title) + '</b> ' +
+              '<span class="badge">' + escapeHtml(e.category) + '</span>' +
+              '<small>' + escapeHtml(e.date) + '</small></div>' +
+              '<div><b>' + rupees(e.amount) + '</b> ' +
+              '<button data-delete="' + escapeHtml(e.id) + '">Delete</button></div></li>';
+          }).join('')
+        : '<li>Nothing here yet. Add your first expense above.</li>';
+    }
+
+    $('date').value = new Date().toISOString().slice(0, 10);
+    $('month').value = new Date().toISOString().slice(0, 7);
+
+    $('expenseForm').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var title = $('title').value.trim();
+      var amount = Number($('amount').value);
+      var category = $('category').value;
+      var date = $('date').value;
+
+      // Same validation as POST /api/expenses in server.js
+      if (!title) { alert('title is required'); return; }
+      if (!isFinite(amount) || amount <= 0) { alert('amount must be a positive number'); return; }
+      if (CATEGORIES.indexOf(category) === -1) { alert('category must be one of: ' + CATEGORIES.join(', ')); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert('date is required in YYYY-MM-DD format'); return; }
+
+      var expenses = loadExpenses();
+      expenses.push({
+        id: Date.now().toString(),
+        title: title.slice(0, 100),
+        amount: Math.round(amount * 100) / 100,
+        category: category,
+        date: date
+      });
+      saveExpenses(expenses);
+      $('title').value = '';
+      $('amount').value = '';
+      loadAll();
+    });
+
+    $('month').addEventListener('change', loadAll);
+
+    $('expenseList').addEventListener('click', function (event) {
+      var id = event.target.getAttribute('data-delete');
+      if (!id) return;
+      saveExpenses(loadExpenses().filter(function (e) { return e.id !== id; }));
+      loadAll();
+    });
+
+    loadAll();
+  </script>
+</body>
+</html>
