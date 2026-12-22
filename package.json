@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.19.2"},"description":"Personal expense tracker with categories and monthly summary","main":"server.js","name":"expense-tracker","scripts":{"start":"node server.js"},"version":"1.0.0"}
