@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Tracker</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Expense Tracker</h1>
+    <p class="tagline">Track where your money goes, month by month.</p>
+
+    <section class="panel">
+      <h2>Add expense</h2>
+      <form id="expenseForm" class="form-grid">
+        <label>Title <input type="text" id="title" placeholder="e.g. Protein shake" required /></label>
+        <label>Amount (₹) <input type="number" id="amount" min="1" step="0.01" required /></label>
+        <label>Category
+          <select id="category">
+            <option>Food</option><option>Travel</option><option>Gym</option>
+            <option>Study</option><option>Shopping</option><option>Bills</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <label>Date <input type="date" id="date" required /></label>
+        <button type="submit">Add expense</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="row">
+        <h2>Monthly summary</h2>
+        <input type="month" id="month" />
+      </div>
+      <p class="total">Total spent: <b id="total">₹0</b> <span id="count"></span></p>
+      <div id="categoryBars"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Expenses</h2>
+      <ul id="expenseList" class="list"></ul>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
